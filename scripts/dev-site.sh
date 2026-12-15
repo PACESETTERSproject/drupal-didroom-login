@@ -12,23 +12,34 @@ name=$project-site-tunnel
 # The same cloudflared as the verifier and issuer tunnels.
 image=$(sed -n 's/^    image: \(cloudflare\/cloudflared:.*\)$/\1/p' deploy/verifier/compose.yaml)
 
+# The tunnel's logs since it last started (a restarted container keeps the
+# old URL in its logs).
+tunnel_logs() {
+  local since
+  since=$(docker inspect -f '{{.State.StartedAt}}' "$name" 2>/dev/null) || return 0
+  docker logs --since "$since" "$name" 2>&1
+}
+
 tunnel_url() {
-  docker logs "$name" 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
+  tunnel_logs | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
 }
 
 case "${1:-}" in
   up)
     [ "$(ddev describe -j | jq -r .raw.status)" = running ] || ddev start
-    docker rm -f "$name" >/dev/null 2>&1 || true
-    # The tunnel keeps the public host name: Drupal sets the session cookie
-    # for the host it is asked for, and a cookie for the DDEV name would be
-    # dropped by the phone's browser.
-    docker run -d --name "$name" --network ddev_default "$image" \
-      tunnel --no-autoupdate --url "http://ddev-$project-web:80" >/dev/null
+    # A running tunnel keeps its URL; any other is replaced.
+    if [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" != true ]; then
+      docker rm -f "$name" >/dev/null 2>&1 || true
+      # The tunnel keeps the public host name: Drupal sets the session cookie
+      # for the host it is asked for, and a cookie for the DDEV name would be
+      # dropped by the phone's browser.
+      docker run -d --name "$name" --network ddev_default "$image" \
+        tunnel --no-autoupdate --url "http://ddev-$project-web:80" >/dev/null
+    fi
     echo "Waiting for the tunnel..."
     url=""
     for _ in $(seq 60); do
-      url=$(tunnel_url) && [ -n "$url" ] && docker logs "$name" 2>&1 | grep -q 'Registered tunnel connection' && break
+      url=$(tunnel_url) && [ -n "$url" ] && [ "$(tunnel_logs | grep -c 'Registered tunnel connection')" -gt 0 ] && break
       sleep 1
     done
     [ -n "$url" ] || { echo "No tunnel URL after 60 s: docker logs $name" >&2; exit 1; }
