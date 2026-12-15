@@ -10,8 +10,16 @@ cd "$(dirname "$0")/.."
 dir=deploy/issuer
 compose=(docker compose --project-directory "$dir" --profile tunnel --profile dev)
 
+# The tunnel's logs since it last started: a container that restarts (at
+# boot, unless-stopped) gets a new URL but keeps the old one in its logs.
+tunnel_logs() {
+  local id
+  id=$("${compose[@]}" ps -q tunnel 2>/dev/null) && [ -n "$id" ] || return 0
+  "${compose[@]}" logs --since "$(docker inspect -f '{{.State.StartedAt}}' "$id")" tunnel 2>/dev/null
+}
+
 tunnel_url() {
-  "${compose[@]}" logs tunnel 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
+  tunnel_logs | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
 }
 
 case "${1:-}" in
@@ -33,7 +41,7 @@ case "${1:-}" in
     "${compose[@]}" restart authz_server credential_issuer >/dev/null
     ddev drush config:set -y --input-format=yaml didroom_login.settings trusted_issuers "['$url/credential_issuer']" >/dev/null
 
-    until "${compose[@]}" logs tunnel 2>/dev/null | grep -q 'Registered tunnel connection'; do sleep 1; done
+    until [ "$(tunnel_logs | grep -c 'Registered tunnel connection')" -gt 0 ]; do sleep 1; done
     echo "Waiting for $url to resolve..."
     reachable=no
     for _ in $(seq 36); do

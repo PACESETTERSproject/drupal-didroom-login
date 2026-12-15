@@ -22,10 +22,13 @@ jobs:
       matrix:
         include:
           - core: '^10.3'
+            # Drupal 10 pins masterminds/html5 ~2.10.0, which has advisories
+            # fixed only in 2.12; composer refuses to install it otherwise.
+            ignore-advisories: '["PKSA-cnsr-z4mf-dxg5","PKSA-hwqc-tm2g-7g35"]'
           - core: '^11'
             lint: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ddev/github-action-setup-ddev@v1
         with:
@@ -35,6 +38,9 @@ jobs:
         run: |
           ddev dotenv set .ddev/.env.web --drupal-core '${{ matrix.core }}'
           ddev start
+          if [ -n '${{ matrix.ignore-advisories }}' ]; then
+            ddev composer config --global audit.ignore --json '${{ matrix.ignore-advisories }}'
+          fi
           ddev poser
           ddev symlink-project
           ddev exec "grep 'const VERSION' web/core/lib/Drupal.php"
@@ -62,7 +68,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the scripts and compose file
         run: |
@@ -77,7 +83,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the scripts and compose file
         run: |

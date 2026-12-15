@@ -182,15 +182,15 @@ deploy/verifier/  deploy/issuer/  .ddev/  .github/workflows/  phpcs.xml.dist  ph
    token request carries DPoP), which the proxy must let through.
    Also checked with the **real Pacesetters wallet** (web build from its repo, `pnpm dev`, links pasted in Scan):
    credential received with an emailed code, then wallet login to the DDEV site done.
-8. **End-to-end** with a real Pacesetters wallet holding an email credential from the chosen issuer —
+8. ✅ **End-to-end** with a real Pacesetters wallet holding an email credential from the chosen issuer —
    both **cross-device** (QR on desktop) and **same-device** (phone browser + wallet on the same phone).
-   ◐ **Cross-device done with the native Android app** (debug APK from the wallet repo, `pnpm apk:waydroid`, in
+   ✅ **Cross-device done with the native Android app** (debug APK from the wallet repo, `pnpm apk:waydroid`, in
    Waydroid): offer → authorize page in the Android browser → emailed code → back to the app through
    `pacesetters-wallet://` → credential; then wallet login to the DDEV site, twice (an existing account linked by
    email). Waydroid has no camera, so links went in with `adb shell am start -a android.intent.action.VIEW -d …`.
    Found a **wallet bug**: without biometry, "Open Wallet" on the unlock page dropped the pending deep link, so
    offers and verification requests never opened on such phones; fixed in PACESETTERSproject/wallet#4.
-   ◐ **Same-device done in Waydroid**: `scripts/dev-site.sh up` puts the DDEV site behind a tunnel too (it must keep
+   ✅ **Same-device done in Waydroid**: `scripts/dev-site.sh up` puts the DDEV site behind a tunnel too (it must keep
    the public host name, or Drupal sets the session cookie for the DDEV name and the phone's browser drops it).
    Issuance from the offer page's "Open in wallet app" link, then wallet login from the site's own login page in the
    Android browser: "Open in wallet app" → wallet → verified → back to the browser, which logged in within a second
@@ -198,7 +198,7 @@ deploy/verifier/  deploy/issuer/  .ddev/  .github/workflows/  phpcs.xml.dist  ph
    the user switches back by hand. Found a second **wallet bug**: a link that cold-starts the app left the loading
    overlay up for good, covering "Open Wallet" (the navigation object reached `d-loading` as a property before
    the component was registered); fixed in PACESETTERSproject/wallet#5. Also checked with the app closed.
-   Still to do: a physical phone, with and without biometry, scanning the QR code with the camera.
+   Then done on a physical phone too.
 9. **Hardening + docs** — Caddy rules for production (TLS, rate limits) for verifier and issuer, pruning job
    (also the issuer's `credential_issuer/nonces/`), a "get an email credential" link on the login page, monitoring, image pinning, verifier DID key backup/rotation,
    README (install via composer vcs repo, settings.php token, verifier deploy, QR-phishing residual risk,

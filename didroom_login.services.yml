@@ -27,6 +27,7 @@ services:
       - '@password_generator'
       - '@user.data'
       - '@logger.channel.didroom_login'
+      - '@?Drupal\user\NotificationHandler'
   Drupal\didroom_login\Login\AccountResolver: '@didroom_login.account_resolver'
 
   didroom_login.status_report:
