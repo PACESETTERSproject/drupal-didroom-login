@@ -41,6 +41,9 @@ class AccountResolver {
     protected PasswordGeneratorInterface $passwordGenerator,
     protected UserDataInterface $userData,
     protected LoggerInterface $logger,
+    // \Drupal\user\NotificationHandler from Drupal 11.5, NULL before (not
+    // typed, as the class is missing there).
+    protected ?object $notificationHandler = NULL,
   ) {}
 
   /**
@@ -131,7 +134,13 @@ class AccountResolver {
     ]);
     if (!$approved) {
       // Tell the user and the site administrators, as core registration does.
-      _user_mail_notify('register_pending_approval', $account);
+      if ($this->notificationHandler) {
+        $this->notificationHandler->sendRegisterPendingApproval($account);
+      }
+      else {
+        // @phpstan-ignore function.deprecated
+        _user_mail_notify('register_pending_approval', $account);
+      }
       throw new LoginException(LoginFailure::PendingApproval, sprintf('Created the account %s, which waits for administrator approval.', $account->getAccountName()));
     }
     return $account;
